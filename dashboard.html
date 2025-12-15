@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reading Room RSVPs</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .stat-card h3 {
+            color: #666;
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+        
+        .stat-card .number {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .progress-bar {
+            background: #e0e0e0;
+            border-radius: 10px;
+            height: 20px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        
+        .progress-fill {
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+        
+        .rsvp-list {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .rsvp-list h2 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+        
+        .rsvp-item {
+            border-bottom: 1px solid #eee;
+            padding: 15px 0;
+            display: grid;
+            grid-template-columns: 1fr 2fr 1fr;
+            gap: 20px;
+            align-items: center;
+        }
+        
+        .rsvp-item:last-child {
+            border-bottom: none;
+        }
+        
+        .rsvp-name {
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .rsvp-email {
+            color: #666;
+            font-size: 0.9em;
+        }
+        
+        .rsvp-plus-one {
+            color: #667eea;
+            font-size: 0.85em;
+            background: #f0f4ff;
+            padding: 5px 10px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+        
+        .rsvp-timestamp {
+            color: #999;
+            font-size: 0.8em;
+            text-align: right;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: white;
+        }
+        
+        .refresh-btn {
+            background: white;
+            color: #667eea;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            margin: 0 auto 20px;
+            display: block;
+            transition: transform 0.2s;
+        }
+        
+        .refresh-btn:hover {
+            transform: scale(1.05);
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+        
+        @media (max-width: 768px) {
+            .rsvp-item {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+            
+            .rsvp-timestamp {
+                text-align: left;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📚 Reading Room</h1>
+            <p>RSVP Dashboard</p>
+        </div>
+        
+        <button class="refresh-btn" onclick="loadRSVPs()">🔄 Refresh</button>
+        
+        <div class="stats" id="stats">
+            <div class="stat-card">
+                <h3>Total Attendees</h3>
+                <div class="number" id="totalAttendees">-</div>
+            </div>
+            <div class="stat-card">
+                <h3>Spots Remaining</h3>
+                <div class="number" id="spotsRemaining">-</div>
+            </div>
+            <div class="stat-card">
+                <h3>Capacity</h3>
+                <div class="number" id="capacity">-</div>
+            </div>
+        </div>
+        
+        <div class="stat-card" style="margin-bottom: 30px;">
+            <h3>Capacity Status</h3>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+            </div>
+            <p style="text-align: center; margin-top: 10px; color: #666;">
+                <span id="progressText">0% Full</span>
+            </p>
+        </div>
+        
+        <div class="rsvp-list">
+            <h2>Guest List</h2>
+            <div id="rsvpList">
+                <div class="loading">Loading RSVPs...</div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        function formatTimestamp(timestamp) {
+            const date = new Date(timestamp);
+            return date.toLocaleDateString('en-US', { 
+                month: 'short', 
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit'
+            });
+        }
+        
+        async function loadRSVPs() {
+            try {
+                const response = await fetch('/admin/rsvps');
+                const data = await response.json();
+                
+                // Update stats
+                document.getElementById('totalAttendees').textContent = data.totalAttendees;
+                document.getElementById('spotsRemaining').textContent = data.spotsRemaining;
+                document.getElementById('capacity').textContent = data.maxCapacity;
+                
+                // Update progress bar
+                const percentage = (data.totalAttendees / data.maxCapacity) * 100;
+                document.getElementById('progressFill').style.width = percentage + '%';
+                document.getElementById('progressText').textContent = Math.round(percentage) + '% Full';
+                
+                // Update RSVP list
+                const listContainer = document.getElementById('rsvpList');
+                
+                if (data.rsvps.length === 0) {
+                    listContainer.innerHTML = '<div class="empty-state">No RSVPs yet. Text BOOK to get started! 📱</div>';
+                } else {
+                    listContainer.innerHTML = data.rsvps.map(rsvp => `
+                        <div class="rsvp-item">
+                            <div>
+                                <div class="rsvp-name">${rsvp.name}</div>
+                                ${rsvp.plusOne ? `<div class="rsvp-plus-one">+1: ${rsvp.plusOneName}</div>` : ''}
+                            </div>
+                            <div class="rsvp-email">${rsvp.email}</div>
+                            <div class="rsvp-timestamp">${formatTimestamp(rsvp.timestamp)}</div>
+                        </div>
+                    `).join('');
+                }
+            } catch (error) {
+                console.error('Error loading RSVPs:', error);
+                document.getElementById('rsvpList').innerHTML = 
+                    '<div class="empty-state">Error loading RSVPs. Make sure the server is running.</div>';
+            }
+        }
+        
+        // Load RSVPs on page load
+        loadRSVPs();
+        
+        // Auto-refresh every 30 seconds
+        setInterval(loadRSVPs, 30000);
+    </script>
+</body>
+</html>
